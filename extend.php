@@ -51,7 +51,6 @@ return [
         ->serializeToForum('themeTransitionsReverseMode', 'huseyinfiliz-theme-transitions.reverse_mode')
         ->serializeToForum('themeTransitionsBlindsCount', 'huseyinfiliz-theme-transitions.blinds_count', 'intval')
         ->serializeToForum('themeTransitionsBlurAmount', 'huseyinfiliz-theme-transitions.blur_amount', 'intval')
-        ->serializeToForum('themeTransitionsEnableAdmin', 'huseyinfiliz-theme-transitions.enable_admin', 'boolval')
         ->serializeToForum('themeTransitionsDisableOnMobile', 'huseyinfiliz-theme-transitions.disable_on_mobile', 'boolval')
         ->serializeToForum('themeTransitionsRespectReducedMotion', 'huseyinfiliz-theme-transitions.respect_reduced_motion', 'boolval'),
 ];

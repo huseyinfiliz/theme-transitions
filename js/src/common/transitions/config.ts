@@ -78,7 +78,7 @@ export function readConfig(context: 'forum' | 'admin'): TransitionConfig {
     reverseMode: isReverseMode(rawReverseMode) ? rawReverseMode : DEFAULT_CONFIG.reverseMode,
     blindsCount: clampInt(forum.attribute('themeTransitionsBlindsCount'), 3, 24, DEFAULT_CONFIG.blindsCount),
     blurAmount: clampInt(forum.attribute('themeTransitionsBlurAmount'), 2, 32, DEFAULT_CONFIG.blurAmount),
-    enableAdmin: parseBooleanSetting(forum.attribute('themeTransitionsEnableAdmin'), DEFAULT_CONFIG.enableAdmin),
+    enableAdmin: DEFAULT_CONFIG.enableAdmin,
     disableOnMobile: parseBooleanSetting(forum.attribute('themeTransitionsDisableOnMobile'), DEFAULT_CONFIG.disableOnMobile),
     respectReducedMotion: parseBooleanSetting(forum.attribute('themeTransitionsRespectReducedMotion'), DEFAULT_CONFIG.respectReducedMotion),
   };

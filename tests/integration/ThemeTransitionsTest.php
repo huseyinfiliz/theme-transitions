@@ -45,7 +45,7 @@ class ThemeTransitionsTest extends TestCase
         $this->assertSame('none', $attributes['themeTransitionsReverseMode']);
         $this->assertSame(8, $attributes['themeTransitionsBlindsCount']);
         $this->assertSame(12, $attributes['themeTransitionsBlurAmount']);
-        $this->assertTrue($attributes['themeTransitionsEnableAdmin']);
+        $this->assertArrayNotHasKey('themeTransitionsEnableAdmin', $attributes);
         $this->assertFalse($attributes['themeTransitionsDisableOnMobile']);
         $this->assertTrue($attributes['themeTransitionsRespectReducedMotion']);
     }
