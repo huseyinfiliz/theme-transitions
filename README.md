@@ -19,10 +19,10 @@ Theme Transitions enhances Flarum 2's built-in color scheme switcher, user setti
 - **Zero-Conflict Architecture**: Intercepts `Application#setColorScheme` on genuine user interactions while keeping initial page load, boot synchronization, and OS `prefers-color-scheme` changes instant.
 - **Progressive Enhancement & Accessibility**: Automatically respects `prefers-reduced-motion`, offers an optional mobile toggle, and falls back gracefully to instant switching on unsupported browsers.
 
-## Compatibility
+## Requirements & Compatibility
 
-Works seamlessly with:
-- Flarum 2.x built-in `ThemeSwitcher` and User Appearance Settings
+Requires **Flarum 2.1+** (PHP 8.3+) and works seamlessly with:
+- Flarum 2.1+ built-in `ThemeSwitcher` and User Appearance Settings
 - [Simple Dark Mode](https://github.com/huseyinfiliz/simple-dark-mode) (`huseyinfiliz/simple-dark-mode`)
 - Any Flarum 2 extension that switches themes via `app.setColorScheme()`
 
