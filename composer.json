@@ -18,6 +18,7 @@
     },
     "homepage": "https://huseyinfiliz.com/flarum/",
     "require": {
+        "php": "^8.3",
         "flarum/core": "^2.1"
     },
     "authors": [
@@ -36,6 +37,12 @@
         "flarum-extension": {
             "title": "Theme Transitions",
             "category": "feature",
+            "database-support": [
+                "mysql",
+                "mariadb",
+                "sqlite",
+                "pgsql"
+            ],
             "icon": {
                 "name": "fas fa-wand-magic-sparkles",
                 "color": "#fff",
