@@ -1,512 +1,553 @@
 @import "common.less";
 
-// Segmented tabs and card layout mirror Private Profile's admin design.
-.ThemeTransitionsPage {
-  width: 100%;
-  max-width: 1400px;
-  box-sizing: border-box;
-  margin: 0 auto;
-  padding: 24px;
+// Theme Transitions Admin Panel Styles
+// Follows the Rewind, Pick'em, Bump, and Language Detection Flarum 2.1 admin design:
+// native ExtensionPage segmented pill tabs and bordered SettingsSection cards with
+// logical properties for RTL and full light/dark theme support.
 
-  &-form,
-  &-form > .Form-body {
-    width: inherit;
+@tt-admin-radius: 8px;
+@tt-admin-radius-sm: 6px;
+@tt-admin-transition: 150ms;
+
+.huseyinfiliz-theme-transitions-Page {
+  // Native Flarum 2.1 ExtensionPage segmented pill tabs
+  .ExtensionPage-tabs {
+    .Tabs-nav {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 4px;
+      margin-bottom: 16px;
+      border-radius: @tt-admin-radius;
+      background: var(--control-bg);
+      overflow-x: visible;
+
+      > .Button.Tabs-tab {
+        border: 0;
+        border-bottom: 0;
+        border-radius: @tt-admin-radius-sm;
+        padding: 8px 16px;
+        background: transparent;
+        color: var(--muted-color);
+        font-size: 14px;
+        font-weight: 600;
+        box-shadow: none;
+        transition:
+          background @tt-admin-transition ease,
+          color @tt-admin-transition ease;
+
+        &:hover {
+          color: var(--text-color);
+          background: var(--body-bg);
+        }
+
+        &[active] {
+          color: var(--primary-color);
+          --button-color: var(--primary-color);
+          --link-color: var(--primary-color);
+          background: var(--body-bg);
+          box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+          font-weight: 700;
+        }
+      }
+    }
+
+    .Tabs-divider {
+      display: none;
+    }
+
+    .Tabs-content {
+      padding-top: 0;
+    }
   }
 
-  &-header {
-    width: inherit;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 16px;
-    margin-bottom: 24px;
-  }
+  // Bordered SettingsSection cards
+  .ExtensionPage-settings {
+    padding: 0 0 16px;
 
-  &-tabs {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    padding: 4px;
-    border-radius: 8px;
-    background: var(--control-bg);
+    .AdminPage-settingsForm--sectioned > .Form-body,
+    .ThemeTransitionsPage-sections {
+      --gap: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      width: 100%;
 
-    > .Button {
-      border: 0;
-      border-radius: 6px;
-      padding: 8px 16px;
-      background: transparent;
-      color: var(--muted-color);
-      font-size: 14px;
-      font-weight: 600;
-      box-shadow: none;
-      transition: background 150ms ease, color 150ms ease;
-
-      &:hover {
-        color: var(--text-color);
+      > .SettingsSection,
+      > .SettingsSection:first-child {
+        width: 100%;
+        max-width: none;
+        --settings-section-body-max-width: none;
+        box-sizing: border-box;
+        margin: 0;
+        padding: 24px;
+        border: 1px solid var(--control-bg);
+        border-radius: @tt-admin-radius;
         background: var(--body-bg);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
       }
 
-      &.active {
-        color: var(--primary-color);
-        background: var(--body-bg);
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+      > .Form-controls {
+        position: static;
+        border-top: 0;
+        padding: 4px 0 0;
+        margin-top: 0;
+        background: transparent;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-self: flex-start;
+      }
+    }
+
+    .SettingsSection {
+      &-header {
+        max-width: none;
+      }
+
+      &-title {
+        font-size: 16px;
         font-weight: 700;
       }
 
-      .icon {
-        margin-inline-end: 8px;
+      &-icon {
+        color: var(--primary-color);
+      }
+
+      &-body {
+        max-width: none;
+
+        .Form-group {
+          max-width: 640px;
+          margin-bottom: 0;
+        }
+
+        .Select {
+          max-width: 100%;
+        }
+
+        .helpText {
+          word-break: break-word;
+        }
       }
     }
   }
 
-  &-actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 10px;
-    margin-inline-start: auto;
-  }
+  .ThemeTransitionsPage {
+    &-info {
+      display: flex;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 16px;
+      border-radius: @tt-admin-radius-sm;
+      background: var(--control-bg);
+      color: var(--muted-color);
+      font-size: 13px;
+      line-height: 1.6;
 
-  &-content {
-    padding: 24px;
-    border: 1px solid var(--control-bg);
-    border-radius: 8px;
-    background: var(--body-bg);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-  }
+      > .icon {
+        margin-top: 3px;
+        color: var(--primary-color);
+        font-size: 18px;
+        flex-shrink: 0;
+      }
 
-  &-panel > h3 {
-    margin: 0 0 10px;
-    font-size: 18px;
-    font-weight: 700;
-  }
+      p {
+        margin: 0;
+      }
+    }
 
-  &-introduction {
-    margin: 0 0 20px;
-  }
+    &-infoContent {
+      flex: 1 1 260px;
+      min-width: 0;
+    }
 
-  &-info {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    margin-bottom: 20px;
-    padding: 16px;
-    border-radius: 6px;
-    background: var(--control-bg);
-    color: var(--muted-color);
-    font-size: 13px;
-    line-height: 1.6;
+    &-infoAction {
+      flex-shrink: 0;
+      margin-inline-start: auto;
+      align-self: center;
+    }
 
-    > .icon {
-      margin-top: 3px;
-      color: var(--primary-color);
-      font-size: 18px;
+    &-draftBadges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    &-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: @tt-admin-radius-sm;
+      background: var(--body-bg);
+      color: var(--text-color);
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--control-bg-shaded);
+    }
+
+    &-category {
+      margin-top: 4px;
+    }
+
+    &-categoryTitle {
+      margin: 0 0 10px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted-color);
+    }
+
+    &-effectGrid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 10px;
+    }
+
+    &-effectCard {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px 14px;
+      border-radius: @tt-admin-radius-sm;
+      border: 1px solid var(--control-bg);
+      background: var(--body-bg);
+      cursor: pointer;
+      transition:
+        border-color @tt-admin-transition ease,
+        background-color @tt-admin-transition ease,
+        box-shadow @tt-admin-transition ease;
+      text-align: start;
+
+      &:hover {
+        border-color: var(--primary-color);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--primary-color);
+        outline-offset: 2px;
+      }
+
+      &.is-active {
+        border-color: var(--primary-color);
+        background: var(--control-bg-light);
+        box-shadow: inset 0 0 0 1px var(--primary-color);
+
+        .ThemeTransitionsPage-effectIcon {
+          color: var(--primary-color);
+        }
+      }
+    }
+
+    &-effectHeader {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    &-effectIcon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: @tt-admin-radius-sm;
+      background: var(--control-bg);
+      color: var(--muted-color);
+      font-size: 13px;
       flex-shrink: 0;
     }
 
-    p {
-      margin: 0;
-    }
-  }
-
-  &-draftBadges {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 10px;
-  }
-
-  &-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 3px 9px;
-    border-radius: 6px;
-    background: var(--body-bg);
-    color: var(--text-color);
-    font-size: 12px;
-    font-weight: 600;
-    border: 1px solid var(--control-bg-shaded);
-  }
-
-  &-category {
-    margin-top: 20px;
-  }
-
-  &-categoryTitle {
-    margin: 0 0 10px;
-    font-size: 12px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--muted-color);
-  }
-
-  &-effectGrid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-    gap: 10px;
-  }
-
-  &-effectCard {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 12px 14px;
-    border-radius: 6px;
-    border: 1px solid var(--control-bg);
-    background: var(--body-bg);
-    cursor: pointer;
-    transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
-    text-align: start;
-
-    &:hover {
-      border-color: var(--primary-color);
-    }
-
-    &:focus-visible {
-      outline: 2px solid var(--primary-color);
-      outline-offset: 2px;
-    }
-
-    &.is-active {
-      border-color: var(--primary-color);
-      background: var(--control-bg-light);
-      box-shadow: inset 0 0 0 1px var(--primary-color);
-
-      .ThemeTransitionsPage-effectIcon {
-        color: var(--primary-color);
-      }
-    }
-  }
-
-  &-effectHeader {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  &-effectIcon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 26px;
-    height: 26px;
-    border-radius: 6px;
-    background: var(--control-bg);
-    color: var(--muted-color);
-    font-size: 13px;
-    flex-shrink: 0;
-  }
-
-  &-effectName {
-    font-weight: 600;
-    color: var(--heading-color);
-    font-size: 13px;
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
-  &-cardPreviewBtn {
-    width: 26px;
-    height: 26px;
-    padding: 0;
-    border-radius: 6px;
-    background: var(--control-bg);
-    color: var(--muted-color);
-    flex-shrink: 0;
-
-    &:hover {
-      background: var(--primary-color);
-      color: #fff;
-    }
-  }
-
-  &-effectDesc {
-    margin: 0;
-    font-size: 12px;
-    line-height: 1.5;
-    color: var(--muted-color);
-  }
-
-  &-subsection {
-    padding-bottom: 20px;
-    margin-bottom: 20px;
-    border-bottom: 1px solid var(--control-bg);
-
-    &:last-child {
-      padding-bottom: 0;
-      margin-bottom: 0;
-      border-bottom: 0;
-    }
-
-    .Form-group {
-      margin-bottom: 18px;
-    }
-
-    .Form-group:last-child {
-      margin-bottom: 0;
-    }
-
-    .Select {
-      max-width: 100%;
-    }
-  }
-
-  &-subsectionTitle {
-    margin: 0 0 14px;
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--heading-color);
-  }
-
-  &-rangeRow {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    max-width: 420px;
-
-    input[type='range'] {
+    &-effectName {
+      font-weight: 600;
+      color: var(--heading-color);
+      font-size: 13px;
       flex: 1 1 auto;
-      accent-color: var(--primary-color);
-    }
-  }
-
-  &-numberInput {
-    width: 84px;
-    text-align: center;
-  }
-
-  &-unit {
-    font-size: 13px;
-    color: var(--muted-color);
-    font-weight: 600;
-  }
-
-  &-customEasingRow {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-    max-width: 520px;
-
-    .FormControl {
-      flex: 1 1 280px;
-    }
-  }
-
-  &-validity {
-    font-size: 12px;
-    font-weight: 600;
-    padding: 4px 8px;
-    border-radius: 6px;
-
-    &.is-valid {
-      background: var(--control-success-bg);
-      color: var(--control-success-color);
+      min-width: 0;
     }
 
-    &.is-invalid {
-      background: var(--control-danger-bg);
-      color: var(--control-danger-color);
-    }
-  }
-
-  &-toggleGrid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-
-  &-toggleCard {
-    padding: 14px 16px;
-    border: 1px solid var(--control-bg);
-    border-radius: 6px;
-    transition: border-color 150ms ease;
-
-    &:hover {
-      border-color: var(--primary-color);
-    }
-
-    .Form-group {
-      margin: 0;
-    }
-
-    .Checkbox {
-      margin: 0;
-    }
-
-    .helpText {
-      margin: 6px 0 0;
-    }
-  }
-
-  &-integrationList {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  &-integrationCard {
-    padding: 20px;
-    border: 1px solid var(--control-bg);
-    border-radius: 8px;
-    background: var(--body-bg);
-    transition: border-color 150ms ease;
-
-    &:hover {
-      border-color: var(--primary-color);
-    }
-  }
-
-  &-integrationMain {
-    display: flex;
-    align-items: flex-start;
-    gap: 16px;
-  }
-
-  &-integrationIcon {
-    width: 48px;
-    height: 48px;
-    font-size: 20px;
-    border-radius: 8px;
-    flex-shrink: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  &-integrationBody {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
-  &-integrationHeader {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 12px;
-    margin-bottom: 10px;
-  }
-
-  &-integrationTitle {
-    margin: 0 0 4px;
-    font-size: 16px;
-    font-weight: 700;
-    color: var(--heading-color);
-  }
-
-  &-integrationMeta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-
-    code {
-      font-size: 12px;
-    }
-  }
-
-  &-statusBadge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 600;
-
-    &.is-active {
-      background: var(--control-success-bg);
-      color: var(--control-success-color);
-    }
-
-    &.is-disabled {
+    &-cardPreviewBtn {
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border-radius: @tt-admin-radius-sm;
       background: var(--control-bg);
       color: var(--muted-color);
-    }
+      flex-shrink: 0;
 
-    &.is-not-installed {
-      background: var(--control-bg);
-      color: var(--muted-color);
-      border: 1px solid var(--control-bg-shaded);
-    }
-  }
-
-  &-integrationDesc {
-    margin: 0 0 8px;
-    font-size: 13px;
-    line-height: 1.6;
-    color: var(--text-color);
-  }
-
-  &-integrationNote {
-    margin: 0 0 14px;
-  }
-
-  &-installBox {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 10px 12px;
-    margin-bottom: 14px;
-    border-radius: 6px;
-    background: var(--control-bg);
-
-    code {
-      font-size: 12px;
-      word-break: break-all;
-    }
-  }
-
-  &-integrationActions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-
-    .Button .icon {
-      margin-inline-end: 6px;
-    }
-  }
-
-  &-saveControls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-top: 20px;
-  }
-
-  @media (max-width: 768px) {
-    padding: 16px;
-
-    &-tabs {
-      width: 100%;
-
-      > .Button {
-        flex: 1 1 auto;
-        padding: 8px 10px;
-        font-size: 13px;
+      &:hover {
+        background: var(--primary-color);
+        color: #fff;
       }
     }
 
-    &-actions {
-      width: 100%;
+    &-effectDesc {
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--muted-color);
     }
 
-    &-content {
-      padding: 16px;
+    &-rangeRow {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      max-width: 420px;
+
+      input[type='range'] {
+        flex: 1 1 auto;
+        accent-color: var(--primary-color);
+      }
+    }
+
+    &-numberInput {
+      width: 84px;
+      text-align: center;
+    }
+
+    &-unit {
+      font-size: 13px;
+      color: var(--muted-color);
+      font-weight: 600;
+    }
+
+    &-customEasingRow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      max-width: 520px;
+
+      .FormControl {
+        flex: 1 1 280px;
+      }
+    }
+
+    &-validity {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: @tt-admin-radius-sm;
+
+      &.is-valid {
+        background: var(--control-success-bg);
+        color: var(--control-success-color);
+      }
+
+      &.is-invalid {
+        background: var(--control-danger-bg);
+        color: var(--control-danger-color);
+      }
     }
 
     &-toggleGrid {
-      grid-template-columns: 1fr;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    &-toggleCard {
+      padding: 14px 16px;
+      border: 1px solid var(--control-bg);
+      border-radius: @tt-admin-radius-sm;
+      transition: border-color @tt-admin-transition ease;
+
+      &:hover {
+        border-color: var(--primary-color);
+      }
+
+      .Form-group {
+        margin: 0;
+        max-width: none;
+      }
+
+      .Checkbox {
+        margin: 0;
+      }
+
+      .helpText {
+        margin: 6px 0 0;
+      }
+    }
+
+    &-integrationList {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    &-integrationCard {
+      padding: 20px;
+      border: 1px solid var(--control-bg);
+      border-radius: @tt-admin-radius;
+      background: var(--body-bg);
+      transition: border-color @tt-admin-transition ease;
+
+      &:hover {
+        border-color: var(--primary-color);
+      }
     }
 
     &-integrationMain {
-      flex-direction: column;
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+    }
+
+    &-integrationIcon {
+      width: 48px;
+      height: 48px;
+      font-size: 20px;
+      border-radius: @tt-admin-radius;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    &-integrationBody {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    &-integrationHeader {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    &-integrationTitle {
+      margin: 0 0 4px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--heading-color);
+    }
+
+    &-integrationMeta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+
+      code {
+        font-size: 12px;
+      }
+    }
+
+    &-statusBadge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+
+      &.is-active {
+        background: var(--control-success-bg);
+        color: var(--control-success-color);
+      }
+
+      &.is-disabled {
+        background: var(--control-bg);
+        color: var(--muted-color);
+      }
+
+      &.is-not-installed {
+        background: var(--control-bg);
+        color: var(--muted-color);
+        border: 1px solid var(--control-bg-shaded);
+      }
+    }
+
+    &-integrationDesc {
+      margin: 0 0 8px;
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--text-color);
+    }
+
+    &-integrationNote {
+      margin: 0 0 14px;
+    }
+
+    &-installBox {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      border-radius: @tt-admin-radius-sm;
+      background: var(--control-bg);
+
+      code {
+        font-size: 12px;
+        word-break: break-all;
+      }
+    }
+
+    &-integrationActions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+
+      .Button .icon {
+        margin-inline-end: 6px;
+      }
+    }
+  }
+
+  @media (max-width: 768px) {
+    .ExtensionPage-tabs {
+      .Tabs-nav {
+        display: flex;
+        width: 100%;
+
+        > .Button.Tabs-tab {
+          flex: 1 1 auto;
+          justify-content: center;
+          padding: 8px 10px;
+          font-size: 13px;
+        }
+      }
+    }
+
+    .ExtensionPage-settings {
+      .AdminPage-settingsForm--sectioned > .Form-body,
+      .ThemeTransitionsPage-sections {
+        > .SettingsSection,
+        > .SettingsSection:first-child {
+          padding: 16px;
+        }
+      }
+    }
+
+    .ThemeTransitionsPage {
+      &-infoAction {
+        width: 100%;
+        margin-inline-start: 0;
+
+        .Button {
+          width: 100%;
+        }
+      }
+
+      &-toggleGrid {
+        grid-template-columns: 1fr;
+      }
+
+      &-integrationMain {
+        flex-direction: column;
+      }
     }
   }
 }

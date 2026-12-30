@@ -1,16 +1,21 @@
 import app from 'flarum/admin/app';
 import type { Extension } from 'flarum/admin/AdminApplication';
 import ExtensionPage, { type ExtensionPageAttrs } from 'flarum/admin/components/ExtensionPage';
+import SettingsSection from 'flarum/admin/components/SettingsSection';
+import isExtensionEnabled from 'flarum/admin/utils/isExtensionEnabled';
 import Button from 'flarum/common/components/Button';
 import Form from 'flarum/common/components/Form';
 import Icon from 'flarum/common/components/Icon';
 import LinkButton from 'flarum/common/components/LinkButton';
 import Select from 'flarum/common/components/Select';
 import Switch from 'flarum/common/components/Switch';
+import type { TabItem } from 'flarum/common/components/Tabs';
 import classList from 'flarum/common/utils/classList';
 import extractText from 'flarum/common/utils/extractText';
+import type ItemList from 'flarum/common/utils/ItemList';
 import type Mithril from 'mithril';
 import {
+  clampInt,
   DIRECTION_MODES,
   EASING_PRESETS,
   EFFECT_CATALOG,
@@ -37,20 +42,24 @@ const TAB_ICONS: Record<PageTab, string> = {
   integrations: 'fas fa-puzzle-piece',
 };
 
+const SETTING_TAB_MAP: Record<string, PageTab> = {
+  [`${SETTINGS_PREFIX}effect`]: 'effects',
+  [`${SETTINGS_PREFIX}duration`]: 'customization',
+  [`${SETTINGS_PREFIX}easing`]: 'customization',
+  [`${SETTINGS_PREFIX}custom_easing`]: 'customization',
+  [`${SETTINGS_PREFIX}origin`]: 'customization',
+  [`${SETTINGS_PREFIX}direction`]: 'customization',
+  [`${SETTINGS_PREFIX}reverse_mode`]: 'customization',
+  [`${SETTINGS_PREFIX}blinds_count`]: 'customization',
+  [`${SETTINGS_PREFIX}blur_amount`]: 'customization',
+  [`${SETTINGS_PREFIX}enabled`]: 'settings',
+  [`${SETTINGS_PREFIX}enable_admin`]: 'settings',
+  [`${SETTINGS_PREFIX}disable_on_mobile`]: 'settings',
+  [`${SETTINGS_PREFIX}respect_reduced_motion`]: 'settings',
+};
+
 function t(key: string, params?: Record<string, string | number>): string {
   return extractText(app.translator.trans(`huseyinfiliz-theme-transitions.admin.${key}`, params ?? {}));
-}
-
-function isExtensionActive(id: string): boolean {
-  const raw = app.data.settings.extensions_enabled;
-  if (!raw) return false;
-
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.includes(id);
-  } catch {
-    return false;
-  }
 }
 
 function flippedTheme(theme: string): string {
@@ -88,15 +97,13 @@ function triggerCenterFromEvent(event: Event): TransitionPoint | null {
 }
 
 export default class ThemeTransitionsPage extends ExtensionPage {
-  private activeTab: PageTab = 'effects';
   private originalTheme = 'light';
+  private previewActive = false;
   private copiedCommand = false;
   private copyTimer: ReturnType<typeof setTimeout> | null = null;
 
   oninit(vnode: Mithril.Vnode<ExtensionPageAttrs, this>): void {
     super.oninit(vnode);
-
-    this.originalTheme = document.documentElement.getAttribute('data-theme') || 'light';
 
     // Register all settings up front so dirty tracking and Reset Settings work across all tabs.
     this.setting(`${SETTINGS_PREFIX}enabled`, '1', t('settings.enabled_label'));
@@ -122,38 +129,110 @@ export default class ThemeTransitionsPage extends ExtensionPage {
       this.copyTimer = null;
     }
 
-    const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
-    if (currentTheme !== this.originalTheme) {
-      document.documentElement.setAttribute('data-theme', this.originalTheme);
+    if (this.previewActive) {
+      const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
+      if (currentTheme !== this.originalTheme) {
+        document.documentElement.setAttribute('data-theme', this.originalTheme);
+      }
+      this.previewActive = false;
     }
   }
 
-  sections(vnode: Mithril.VnodeDOM<ExtensionPageAttrs, this>) {
-    const items = super.sections(vnode);
-    items.remove('permissions');
+  unsavedTabs(): Set<string> {
+    const result = super.unsavedTabs();
+    const dirtyKeys = Object.keys(this.dirty()).filter(
+      (key) => app.data.settings[key] !== undefined || this.settings[key]?.() !== this.initialValues.get(key)
+    );
+
+    for (const key of dirtyKeys) {
+      const tab = SETTING_TAB_MAP[key];
+      if (tab) {
+        result.add(tab);
+      }
+    }
+
+    return result;
+  }
+
+  pageTabItems(): ItemList<TabItem> {
+    const items = super.pageTabItems();
+    const unsavedTabs = this.unsavedTabs();
+    const unsavedLabel = extractText(app.translator.trans('core.admin.extension.unsaved_changes'));
+
+    const tabConfigs: Array<{ id: PageTab; priority: number }> = [
+      { id: 'effects', priority: 100 },
+      { id: 'customization', priority: 90 },
+      { id: 'settings', priority: 80 },
+      { id: 'integrations', priority: 70 },
+    ];
+
+    tabConfigs.forEach(({ id, priority }) => {
+      const hasIndicator = id !== 'integrations' && unsavedTabs.has(id);
+
+      items.add(
+        id,
+        {
+          id,
+          label: t(`tabs.${id}`),
+          icon: TAB_ICONS[id],
+          indicator: hasIndicator,
+          indicatorLabel: hasIndicator ? unsavedLabel : undefined,
+        },
+        priority
+      );
+    });
+
     return items;
   }
 
-  private changeTab(tab: PageTab, focus = false): void {
-    this.activeTab = tab;
-    if (focus) {
-      this.element.querySelector<HTMLButtonElement>(`#theme-transitions-${tab}-tab`)?.focus();
+  pageTabContent(tab: string, vnode: Mithril.VnodeDOM<ExtensionPageAttrs, this>): Mithril.Children {
+    if (!PAGE_TABS.includes(tab as PageTab)) {
+      return super.pageTabContent(tab, vnode);
     }
+
+    const effectStream = this.setting(`${SETTINGS_PREFIX}effect`, 'circle');
+    const rawEffect = effectStream();
+    const selectedEffect: EffectId = isEffectId(rawEffect) ? rawEffect : 'circle';
+    const draft = this.buildDraftConfig();
+
+    if (tab === 'integrations') {
+      return (
+        <div className="ExtensionPage-settings ThemeTransitionsPage">
+          <div className="ThemeTransitionsPage-sections">{this.renderIntegrationsTab()}</div>
+        </div>
+      );
+    }
+
+    const sections =
+      tab === 'effects'
+        ? this.renderEffectsTab(selectedEffect, draft)
+        : tab === 'customization'
+          ? this.renderCustomizationTab(selectedEffect, draft)
+          : this.renderSettingsTab();
+
+    return (
+      <div className="ExtensionPage-settings ThemeTransitionsPage">
+        <Form className="AdminPage-settingsForm AdminPage-settingsForm--sectioned">
+          {sections}
+          <div className="Form-group Form-controls">
+            {this.submitButton()}
+            {this.resetThemeTransitionsButton()}
+          </div>
+        </Form>
+      </div>
+    );
   }
 
-  private onTabKeydown(event: KeyboardEvent): void {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-
-    event.preventDefault();
-    const index = PAGE_TABS.indexOf(this.activeTab);
-    const next =
-      event.key === 'Home'
-        ? 0
-        : event.key === 'End'
-          ? PAGE_TABS.length - 1
-          : (index + (event.key === 'ArrowRight' ? 1 : -1) + PAGE_TABS.length) % PAGE_TABS.length;
-
-    this.changeTab(PAGE_TABS[next], true);
+  private resetThemeTransitionsButton(): Mithril.Children {
+    return this.resetButton(
+      undefined,
+      extractText(
+        app.translator.trans('core.admin.extension.reset_settings.title_extension', {
+          extensionTitle: this.extension.extra['flarum-extension'].title,
+        })
+      ),
+      this.extension.id
+    );
   }
 
   private buildDraftConfig(overrideEffect?: EffectId): TransitionConfig {
@@ -175,6 +254,12 @@ export default class ThemeTransitionsPage extends ExtensionPage {
 
   private previewTransition(event: Event, overrideEffect?: EffectId): void {
     const fromTheme = document.documentElement.getAttribute('data-theme') || 'light';
+
+    if (!this.previewActive) {
+      this.originalTheme = fromTheme;
+      this.previewActive = true;
+    }
+
     const toTheme = flippedTheme(fromTheme);
     const config = this.buildDraftConfig(overrideEffect);
     const triggerPoint = triggerCenterFromEvent(event);
@@ -285,13 +370,15 @@ export default class ThemeTransitionsPage extends ExtensionPage {
     const meta = getEffectMeta(selectedEffect);
 
     return (
-      <div className="ThemeTransitionsPage-panel">
-        <h3>{t('tabs.effects')}</h3>
-        <p className="helpText ThemeTransitionsPage-introduction">{t('tab_descriptions.effects')}</p>
-
+      <SettingsSection
+        id="huseyinfiliz-theme-transitions-section-effects"
+        label={t('tabs.effects')}
+        description={t('tab_descriptions.effects')}
+        icon="fas fa-wand-magic-sparkles"
+      >
         <div className="ThemeTransitionsPage-info" role="note">
           <Icon name={meta.icon} />
-          <div>
+          <div className="ThemeTransitionsPage-infoContent">
             <p>{t('tab_descriptions.effects_info')}</p>
             <div className="ThemeTransitionsPage-draftBadges">
               <span className="ThemeTransitionsPage-badge">{t(`effects.${selectedEffect}.name`)}</span>
@@ -299,12 +386,17 @@ export default class ThemeTransitionsPage extends ExtensionPage {
               <span className="ThemeTransitionsPage-badge">{t(`options.easing.${draft.easing}`)}</span>
             </div>
           </div>
+          <div className="ThemeTransitionsPage-infoAction">
+            <Button className="Button Button--primary" icon="fas fa-play" onclick={(e: MouseEvent) => this.previewTransition(e)}>
+              {t('preview.button')}
+            </Button>
+          </div>
         </div>
 
         {this.renderEffectGroup('radial', selectedEffect)}
         {this.renderEffectGroup('geometric', selectedEffect)}
         {this.renderEffectGroup('cinematic', selectedEffect)}
-      </div>
+      </SettingsSection>
     );
   }
 
@@ -344,14 +436,26 @@ export default class ThemeTransitionsPage extends ExtensionPage {
     const hasEffectSpecificOptions =
       meta.supportsOrigin || meta.supportsDirection || meta.supportsReverse || meta.supportsBlinds || meta.supportsBlur;
 
-    return (
-      <div className="ThemeTransitionsPage-panel">
-        <h3>{t('tabs.customization')}</h3>
-        <p className="helpText ThemeTransitionsPage-introduction">{t('tab_descriptions.customization')}</p>
+    const normalizeDuration = (e: Event) => {
+      durationStream(String(clampInt((e.target as HTMLInputElement).value, 100, 2000, 480)));
+    };
+    const normalizeBlinds = (e: Event) => {
+      blindsStream(String(clampInt((e.target as HTMLInputElement).value, 3, 24, 8)));
+    };
+    const normalizeBlur = (e: Event) => {
+      blurStream(String(clampInt((e.target as HTMLInputElement).value, 2, 32, 12)));
+    };
 
+    return [
+      <SettingsSection
+        id="huseyinfiliz-theme-transitions-section-timing"
+        label={t('sections.timing')}
+        description={t('tab_descriptions.customization')}
+        icon="fas fa-stopwatch"
+      >
         <div className="ThemeTransitionsPage-info" role="note">
           <Icon name={meta.icon} />
-          <div>
+          <div className="ThemeTransitionsPage-infoContent">
             <p>
               {t('tab_descriptions.customization_info', {
                 effect: t(`effects.${selectedEffect}.name`),
@@ -359,146 +463,151 @@ export default class ThemeTransitionsPage extends ExtensionPage {
               })}
             </p>
           </div>
+          <div className="ThemeTransitionsPage-infoAction">
+            <Button className="Button Button--primary" icon="fas fa-play" onclick={(e: MouseEvent) => this.previewTransition(e)}>
+              {t('preview.button')}
+            </Button>
+          </div>
         </div>
 
-        <div className="ThemeTransitionsPage-subsection">
-          <h4 className="ThemeTransitionsPage-subsectionTitle">{t('sections.timing')}</h4>
+        <div className="Form-group">
+          <label>{t('settings.duration_label')}</label>
+          <div className="helpText">{t('settings.duration_help')}</div>
+          <div className="ThemeTransitionsPage-rangeRow">
+            <input
+              type="range"
+              min="100"
+              max="2000"
+              step="20"
+              value={String(draft.duration)}
+              oninput={(e: Event) => durationStream((e.target as HTMLInputElement).value)}
+            />
+            <input
+              type="number"
+              className="FormControl ThemeTransitionsPage-numberInput"
+              min="100"
+              max="2000"
+              step="20"
+              value={durationStream()}
+              oninput={(e: Event) => durationStream((e.target as HTMLInputElement).value)}
+              onchange={normalizeDuration}
+              onblur={normalizeDuration}
+            />
+            <span className="ThemeTransitionsPage-unit">ms</span>
+          </div>
+        </div>
 
+        <div className="Form-group">
+          <label>{t('settings.easing_label')}</label>
+          <div className="helpText">{t('settings.easing_help')}</div>
+          <Select options={easingOptions} value={draft.easing} onchange={easingStream} />
+        </div>
+
+        {draft.easing === 'custom' && (
           <div className="Form-group">
-            <label>{t('settings.duration_label')}</label>
-            <div className="helpText">{t('settings.duration_help')}</div>
-            <div className="ThemeTransitionsPage-rangeRow">
+            <label>{t('settings.custom_easing_label')}</label>
+            <div className="helpText">{t('settings.custom_easing_help')}</div>
+            <div className="ThemeTransitionsPage-customEasingRow">
               <input
-                type="range"
-                min="100"
-                max="2000"
-                step="20"
-                value={String(draft.duration)}
-                oninput={(e: Event) => durationStream((e.target as HTMLInputElement).value)}
+                type="text"
+                className="FormControl"
+                placeholder="cubic-bezier(.33, .35, .28, 1)"
+                value={customEasingStream()}
+                oninput={(e: Event) => customEasingStream((e.target as HTMLInputElement).value)}
               />
-              <input
-                type="number"
-                className="FormControl ThemeTransitionsPage-numberInput"
-                min="100"
-                max="2000"
-                step="20"
-                value={String(draft.duration)}
-                oninput={(e: Event) => durationStream((e.target as HTMLInputElement).value)}
-              />
-              <span className="ThemeTransitionsPage-unit">ms</span>
+              <span className={classList('ThemeTransitionsPage-validity', customEasingValid ? 'is-valid' : 'is-invalid')}>
+                {customEasingValid ? t('validation.valid_easing') : t('validation.invalid_easing')}
+              </span>
             </div>
           </div>
+        )}
+      </SettingsSection>,
 
-          <div className="Form-group">
-            <label>{t('settings.easing_label')}</label>
-            <div className="helpText">{t('settings.easing_help')}</div>
-            <Select options={easingOptions} value={draft.easing} onchange={easingStream} />
-          </div>
-
-          {draft.easing === 'custom' && (
+      hasEffectSpecificOptions && (
+        <SettingsSection id="huseyinfiliz-theme-transitions-section-effect-options" label={t('sections.effect_options')} icon={meta.icon}>
+          {meta.supportsOrigin && (
             <div className="Form-group">
-              <label>{t('settings.custom_easing_label')}</label>
-              <div className="helpText">{t('settings.custom_easing_help')}</div>
-              <div className="ThemeTransitionsPage-customEasingRow">
+              <label>{t('settings.origin_label')}</label>
+              <div className="helpText">{t('settings.origin_help')}</div>
+              <Select options={originOptions} value={draft.origin} onchange={originStream} />
+            </div>
+          )}
+
+          {meta.supportsDirection && (
+            <div className="Form-group">
+              <label>{t('settings.direction_label')}</label>
+              <div className="helpText">{t('settings.direction_help')}</div>
+              <Select options={directionOptions} value={draft.direction} onchange={directionStream} />
+            </div>
+          )}
+
+          {meta.supportsReverse && (
+            <div className="Form-group">
+              <label>{t('settings.reverse_mode_label')}</label>
+              <div className="helpText">{t('settings.reverse_mode_help')}</div>
+              <Select options={reverseOptions} value={draft.reverseMode} onchange={reverseStream} />
+            </div>
+          )}
+
+          {meta.supportsBlinds && (
+            <div className="Form-group">
+              <label>{t('settings.blinds_count_label')}</label>
+              <div className="helpText">{t('settings.blinds_count_help')}</div>
+              <div className="ThemeTransitionsPage-rangeRow">
                 <input
-                  type="text"
-                  className="FormControl"
-                  placeholder="cubic-bezier(.33, .35, .28, 1)"
-                  value={customEasingStream()}
-                  oninput={(e: Event) => customEasingStream((e.target as HTMLInputElement).value)}
+                  type="range"
+                  min="3"
+                  max="24"
+                  step="1"
+                  value={String(draft.blindsCount)}
+                  oninput={(e: Event) => blindsStream((e.target as HTMLInputElement).value)}
                 />
-                <span className={classList('ThemeTransitionsPage-validity', customEasingValid ? 'is-valid' : 'is-invalid')}>
-                  {customEasingValid ? t('validation.valid_easing') : t('validation.invalid_easing')}
-                </span>
+                <input
+                  type="number"
+                  className="FormControl ThemeTransitionsPage-numberInput"
+                  min="3"
+                  max="24"
+                  step="1"
+                  value={blindsStream()}
+                  oninput={(e: Event) => blindsStream((e.target as HTMLInputElement).value)}
+                  onchange={normalizeBlinds}
+                  onblur={normalizeBlinds}
+                />
               </div>
             </div>
           )}
-        </div>
 
-        {hasEffectSpecificOptions && (
-          <div className="ThemeTransitionsPage-subsection">
-            <h4 className="ThemeTransitionsPage-subsectionTitle">{t('sections.effect_options')}</h4>
-
-            {meta.supportsOrigin && (
-              <div className="Form-group">
-                <label>{t('settings.origin_label')}</label>
-                <div className="helpText">{t('settings.origin_help')}</div>
-                <Select options={originOptions} value={draft.origin} onchange={originStream} />
+          {meta.supportsBlur && (
+            <div className="Form-group">
+              <label>{t('settings.blur_amount_label')}</label>
+              <div className="helpText">{t('settings.blur_amount_help')}</div>
+              <div className="ThemeTransitionsPage-rangeRow">
+                <input
+                  type="range"
+                  min="2"
+                  max="32"
+                  step="1"
+                  value={String(draft.blurAmount)}
+                  oninput={(e: Event) => blurStream((e.target as HTMLInputElement).value)}
+                />
+                <input
+                  type="number"
+                  className="FormControl ThemeTransitionsPage-numberInput"
+                  min="2"
+                  max="32"
+                  step="1"
+                  value={blurStream()}
+                  oninput={(e: Event) => blurStream((e.target as HTMLInputElement).value)}
+                  onchange={normalizeBlur}
+                  onblur={normalizeBlur}
+                />
+                <span className="ThemeTransitionsPage-unit">px</span>
               </div>
-            )}
-
-            {meta.supportsDirection && (
-              <div className="Form-group">
-                <label>{t('settings.direction_label')}</label>
-                <div className="helpText">{t('settings.direction_help')}</div>
-                <Select options={directionOptions} value={draft.direction} onchange={directionStream} />
-              </div>
-            )}
-
-            {meta.supportsReverse && (
-              <div className="Form-group">
-                <label>{t('settings.reverse_mode_label')}</label>
-                <div className="helpText">{t('settings.reverse_mode_help')}</div>
-                <Select options={reverseOptions} value={draft.reverseMode} onchange={reverseStream} />
-              </div>
-            )}
-
-            {meta.supportsBlinds && (
-              <div className="Form-group">
-                <label>{t('settings.blinds_count_label')}</label>
-                <div className="helpText">{t('settings.blinds_count_help')}</div>
-                <div className="ThemeTransitionsPage-rangeRow">
-                  <input
-                    type="range"
-                    min="3"
-                    max="24"
-                    step="1"
-                    value={String(draft.blindsCount)}
-                    oninput={(e: Event) => blindsStream((e.target as HTMLInputElement).value)}
-                  />
-                  <input
-                    type="number"
-                    className="FormControl ThemeTransitionsPage-numberInput"
-                    min="3"
-                    max="24"
-                    step="1"
-                    value={String(draft.blindsCount)}
-                    oninput={(e: Event) => blindsStream((e.target as HTMLInputElement).value)}
-                  />
-                </div>
-              </div>
-            )}
-
-            {meta.supportsBlur && (
-              <div className="Form-group">
-                <label>{t('settings.blur_amount_label')}</label>
-                <div className="helpText">{t('settings.blur_amount_help')}</div>
-                <div className="ThemeTransitionsPage-rangeRow">
-                  <input
-                    type="range"
-                    min="2"
-                    max="32"
-                    step="1"
-                    value={String(draft.blurAmount)}
-                    oninput={(e: Event) => blurStream((e.target as HTMLInputElement).value)}
-                  />
-                  <input
-                    type="number"
-                    className="FormControl ThemeTransitionsPage-numberInput"
-                    min="2"
-                    max="32"
-                    step="1"
-                    value={String(draft.blurAmount)}
-                    oninput={(e: Event) => blurStream((e.target as HTMLInputElement).value)}
-                  />
-                  <span className="ThemeTransitionsPage-unit">px</span>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    );
+            </div>
+          )}
+        </SettingsSection>
+      ),
+    ];
   }
 
   private renderSettingsTab(): Mithril.Children {
@@ -508,13 +617,15 @@ export default class ThemeTransitionsPage extends ExtensionPage {
     const reducedMotionStream = this.setting(`${SETTINGS_PREFIX}respect_reduced_motion`, '1');
 
     return (
-      <div className="ThemeTransitionsPage-panel">
-        <h3>{t('tabs.settings')}</h3>
-        <p className="helpText ThemeTransitionsPage-introduction">{t('tab_descriptions.settings')}</p>
-
+      <SettingsSection
+        id="huseyinfiliz-theme-transitions-section-behavior"
+        label={t('sections.behavior')}
+        description={t('tab_descriptions.settings')}
+        icon="fas fa-cog"
+      >
         <div className="ThemeTransitionsPage-info" role="note">
           <Icon name="fas fa-info-circle" />
-          <div>
+          <div className="ThemeTransitionsPage-infoContent">
             <p>{t('tab_descriptions.settings_info')}</p>
           </div>
         </div>
@@ -556,14 +667,14 @@ export default class ThemeTransitionsPage extends ExtensionPage {
             </div>
           </div>
         </div>
-      </div>
+      </SettingsSection>
     );
   }
 
   private renderIntegrationsTab(): Mithril.Children {
     const simpleDarkMode: Extension | undefined = app.data.extensions[SIMPLE_DARK_MODE_ID];
     const isInstalled = Boolean(simpleDarkMode);
-    const isEnabled = isInstalled && isExtensionActive(SIMPLE_DARK_MODE_ID);
+    const isEnabled = isInstalled && isExtensionEnabled(SIMPLE_DARK_MODE_ID);
 
     const statusKey = isEnabled ? 'status_active' : isInstalled ? 'status_disabled' : 'status_not_installed';
     const statusClass = isEnabled ? 'is-active' : isInstalled ? 'is-disabled' : 'is-not-installed';
@@ -573,13 +684,15 @@ export default class ThemeTransitionsPage extends ExtensionPage {
     const iconStyle: Record<string, string> = simpleDarkMode?.icon ? simpleDarkMode.icon : { color: '#fff', backgroundColor: '#3498db' };
 
     return (
-      <div className="ThemeTransitionsPage-panel">
-        <h3>{t('tabs.integrations')}</h3>
-        <p className="helpText ThemeTransitionsPage-introduction">{t('tab_descriptions.integrations')}</p>
-
+      <SettingsSection
+        id="huseyinfiliz-theme-transitions-section-integrations"
+        label={t('tabs.integrations')}
+        description={t('tab_descriptions.integrations')}
+        icon="fas fa-puzzle-piece"
+      >
         <div className="ThemeTransitionsPage-info" role="note">
           <Icon name="fas fa-info-circle" />
-          <div>
+          <div className="ThemeTransitionsPage-infoContent">
             <p>{t('tab_descriptions.integrations_info')}</p>
           </div>
         </div>
@@ -634,92 +747,33 @@ export default class ThemeTransitionsPage extends ExtensionPage {
                     </LinkButton>
                   )}
 
-                  <a className="Button" href="https://github.com/huseyinfiliz/simple-dark-mode" target="_blank" rel="noopener noreferrer">
-                    <Icon name="fab fa-github" />
+                  <LinkButton
+                    className="Button"
+                    href="https://github.com/huseyinfiliz/simple-dark-mode"
+                    external={true}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    icon="fab fa-github"
+                  >
                     {t('integrations.simple_dark_mode.github')}
-                  </a>
+                  </LinkButton>
 
-                  <a className="Button" href="https://discuss.flarum.org/d/39530-simple-dark-mode-flarum-2" target="_blank" rel="noopener noreferrer">
-                    <Icon name="fas fa-comment-alt" />
+                  <LinkButton
+                    className="Button"
+                    href="https://discuss.flarum.org/d/39530-simple-dark-mode-flarum-2"
+                    external={true}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    icon="fas fa-comment-alt"
+                  >
                     {t('integrations.simple_dark_mode.discuss')}
-                  </a>
+                  </LinkButton>
                 </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
-    );
-  }
-
-  // @TODO: An ExtensionPage that overrides content() keeps the old stacked layout: override pageTabItems() and pageTabContent() to use tabs. https://docs.flarum.org/extend/update-2_x/#admin-settings-sections-and-tabs
-  content(_vnode: Mithril.VnodeDOM<ExtensionPageAttrs, this>) {
-    const effectStream = this.setting(`${SETTINGS_PREFIX}effect`, 'circle');
-    const rawEffect = effectStream();
-    const selectedEffect: EffectId = isEffectId(rawEffect) ? rawEffect : 'circle';
-    const draft = this.buildDraftConfig();
-
-    return (
-      <div className="ThemeTransitionsPage">
-        <Form className="ThemeTransitionsPage-form">
-          <div className="ThemeTransitionsPage-header">
-            <div className="ThemeTransitionsPage-tabs" role="tablist" aria-label={t('navigation')}>
-              {PAGE_TABS.map((tab) => (
-                <Button
-                  key={tab}
-                  id={`theme-transitions-${tab}-tab`}
-                  role="tab"
-                  aria-controls={`theme-transitions-${tab}-panel`}
-                  aria-selected={this.activeTab === tab ? 'true' : 'false'}
-                  tabIndex={this.activeTab === tab ? 0 : -1}
-                  className={classList('Button', this.activeTab === tab && 'active')}
-                  onclick={() => this.changeTab(tab)}
-                  onkeydown={(e: KeyboardEvent) => this.onTabKeydown(e)}
-                >
-                  <Icon name={TAB_ICONS[tab]} />
-                  {t(`tabs.${tab}`)}
-                </Button>
-              ))}
-            </div>
-
-            <div className="ThemeTransitionsPage-actions">
-              <Button className="Button Button--primary" icon="fas fa-play" onclick={(e: MouseEvent) => this.previewTransition(e)}>
-                {t('preview.button')}
-              </Button>
-            </div>
-          </div>
-
-          <div
-            className="ThemeTransitionsPage-content"
-            role="tabpanel"
-            id={`theme-transitions-${this.activeTab}-panel`}
-            aria-labelledby={`theme-transitions-${this.activeTab}-tab`}
-          >
-            {this.activeTab === 'effects'
-              ? this.renderEffectsTab(selectedEffect, draft)
-              : this.activeTab === 'customization'
-                ? this.renderCustomizationTab(selectedEffect, draft)
-                : this.activeTab === 'settings'
-                  ? this.renderSettingsTab()
-                  : this.renderIntegrationsTab()}
-          </div>
-
-          <div className="ThemeTransitionsPage-saveControls">
-            {this.submitButton()}
-            {this.resetButton(
-              undefined,
-              app.translator.trans(
-                'core.admin.extension.reset_settings.title_extension',
-                {
-                  extensionTitle: this.extension.extra['flarum-extension'].title,
-                },
-                true
-              ),
-              this.extension.id
-            )}
-          </div>
-        </Form>
-      </div>
+      </SettingsSection>
     );
   }
 }
