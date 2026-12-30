@@ -652,6 +652,7 @@ export default class ThemeTransitionsPage extends ExtensionPage {
     );
   }
 
+  // @TODO: An ExtensionPage that overrides content() keeps the old stacked layout: override pageTabItems() and pageTabContent() to use tabs. https://docs.flarum.org/extend/update-2_x/#admin-settings-sections-and-tabs
   content(_vnode: Mithril.VnodeDOM<ExtensionPageAttrs, this>) {
     const effectStream = this.setting(`${SETTINGS_PREFIX}effect`, 'circle');
     const rawEffect = effectStream();
